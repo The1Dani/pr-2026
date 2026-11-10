@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 
 public class Json {
 
-    /** Builds one flat JSON object from key/value pairs, in insertion order. */
+//  Builds one flat JSON object from key/value pairs, in insertion order.
     public static String object(Map<String, Object> fields) {
         StringBuilder sb = new StringBuilder("{");
         boolean first = true;
@@ -22,14 +22,14 @@ public class Json {
         return sb.append('}').toString();
     }
 
-    /** Shortcut for a message with only an action: {"action":"menu"}. */
+//  Shortcut for a message with only an action: {"action":"menu"}.
     public static String action(String action) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("action", action);
         return object(m);
     }
 
-    /** Puts a string in double quotes and escapes what JSON requires. */
+//  Puts a string in double quotes and escapes what JSON requires.
     static String quote(String s) {
         StringBuilder sb = new StringBuilder("\"");
         for (char c : s.toCharArray()) {
@@ -48,7 +48,7 @@ public class Json {
         return sb.append('"').toString();
     }
 
-    /** Reads one string field from a flat JSON line, or null if it is not there. */
+//    /** Reads one string field from a flat JSON line, or null if it is not there.
     public static String getString(String json, String key) {
         Pattern p = Pattern.compile("\"" + Pattern.quote(key)
                 + "\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
@@ -56,10 +56,9 @@ public class Json {
         return m.find() ? m.group(1) : null;
     }
 
-    /**
-     * Reads every field whose value is a whole number from a flat JSON line,
-     * in order: {"Coffee":27,"Tea":4} -> {Coffee=27, Tea=4}.
-     */
+
+//  Reads every field whose value is a whole number from a flat JSON line,
+//  in order: {"Coffee":27,"Tea":4} -> {Coffee=27, Tea=4}.
     public static Map<String, Long> getInts(String json) {
         Pattern p = Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"\\s*:\\s*(-?\\d+)\\s*(?=[,}])");
         Matcher m = p.matcher(json);

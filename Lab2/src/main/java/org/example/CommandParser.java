@@ -10,11 +10,6 @@ import java.util.Map;
  *   order coffee=1 tea=2            -> {"action":"order","coffee":1,"tea":2}
  *   deliver coffee=20 croissant=10  -> {"action":"delivery","coffee":20,"croissant":10}
  *   {"anything":"raw"}              -> sent unchanged (to test the server's error handling)
- *
- * It only checks the shape of the command. Product names and quantities are
- * checked by the server. Note: the C# server answers some bad input with
- * {"Error":"..."} (e.g. quantity <= 0, not enough stock), but an unknown product,
- * a non-number quantity or invalid JSON makes it close the connection.
  */
 public class CommandParser {
 
@@ -38,11 +33,10 @@ public class CommandParser {
         return role.equals("provider") ? PROVIDER_HELP : CLIENT_HELP;
     }
 
-    /**
-     * Returns the JSON line to send. Throws IllegalArgumentException with a message for bad input.
-     * Commands are checked against the role, because the server silently ignores
-     * an action the role does not have (e.g. menu from a provider), so no answer would come.
-     */
+//     Returns the JSON line to send. Throws IllegalArgumentException with a message for bad input.
+//     Commands are checked against the role, because the server silently ignores
+//     an action the role does not have (e.g. menu from a provider), so no answer would come.
+
     public static String parse(String input, String role) {
         String line = input.strip();
         if (line.startsWith("{")) {
