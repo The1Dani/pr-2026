@@ -8,7 +8,11 @@
         <outputRelativeToContentRoot value="true" />
         <module name="Lab1" />
         <module name="Lab2" />
+        <module name="Lab3" />
       </profile>
     </annotationProcessing>
+    <bytecodeTargetLevel>
+      <module name="pr-2026" target="27" />
+    </bytecodeTargetLevel>
   </component>
 </project>
