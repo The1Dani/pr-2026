@@ -6,22 +6,28 @@ import java.util.UUID;
 
 public class Main {
     public static void main(String[] args) throws Exception {
-        if (args.length > 1) {
-            System.err.println("Usage: java org.example.Main [subnet, e.g. 192.168.1.0/24]");
+        if (args.length > 2) {
+            System.err.println("Usage: java org.example.Main [subnet, e.g. 192.168.1.0/24] [passphrase]");
             System.exit(1);
         }
         Subnet subnet;
         try {
-            subnet = new Subnet(args.length == 1 ? args[0] : Config.DEFAULT_SUBNET);
+            subnet = new Subnet(args.length >= 1 ? args[0] : Config.DEFAULT_SUBNET);
         } catch (Exception e) {
             System.err.println("Invalid subnet: " + e.getMessage());
             System.exit(1);
             return;
         }
+        // Passphrase for private messages: from the second argument, otherwise asked after the username.
+        String passphraseArg = args.length == 2 ? args[1] : null;
+        if (passphraseArg != null && passphraseArg.isEmpty()) {
+            System.err.println("Passphrase cannot be empty.");
+            System.exit(1);
+        }
 
         Scanner in = new Scanner(System.in);
         String username = askUsername(in);
-        MessageCipher cipher = new MessageCipher(askPassphrase(in));
+        MessageCipher cipher = new MessageCipher(passphraseArg != null ? passphraseArg : askPassphrase(in));
         String sessionId = UUID.randomUUID().toString();
 
         PeerRegistry registry = new PeerRegistry();
