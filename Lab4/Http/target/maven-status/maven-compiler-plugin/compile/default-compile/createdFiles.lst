@@ -1,8 +1,14 @@
-org/example/publisher/Publisher.class
 org/example/subscriber/Subscriber.class
 org/example/Main.class
-org/example/broker/BrokerServer.class
 org/example/broker/Topic.class
+org/example/broker/TopicStore.class
+org/example/broker/TopicStore$Loaded.class
+org/example/broker/TopicStore$Snapshot.class
+org/example/broker/TokenStore$1.class
+org/example/broker/TokenStore$Publisher.class
+org/example/publisher/Publisher.class
+org/example/broker/BrokerServer.class
 org/example/broker/Dispatcher.class
+org/example/broker/TokenStore.class
 org/example/broker/Message.class
 org/example/broker/Topic$Delivery.class

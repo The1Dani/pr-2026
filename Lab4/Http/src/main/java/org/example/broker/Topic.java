@@ -27,20 +27,45 @@ public class Topic {
     }
 
     private final String name;
+    private final TopicStore store;
     private final Deque<Message> queue = new ArrayDeque<>();
     private final Set<BlockingQueue<Message>> subscribers = new CopyOnWriteArraySet<>();
-    private long nextId = 1;
+    private long nextId;
 
-    public Topic(String name) {
-        this.name = name;
+    /** A brand-new, empty topic. */
+    public Topic(String name, TopicStore store) {
+        this(name, store, new TopicStore.Snapshot(1, List.of()));
     }
 
-    /** Stamps the content with the next id and the current time and appends it to the queue. */
+    /** A topic restored from disk: its undelivered messages and the next id to hand out. */
+    public Topic(String name, TopicStore store, TopicStore.Snapshot saved) {
+        this.name = name;
+        this.store = store;
+        this.nextId = saved.nextId();
+        this.queue.addAll(saved.pending());
+    }
+
+    /**
+     * Stamps the content with the next id and the current time and appends it to the queue.
+     * The topic is saved to disk before this returns, so an accepted message survives a restart.
+     */
     public synchronized Message publish(String user, String content) {
         Message message = new Message(nextId++, name, user, content, Instant.now().toString());
         queue.addLast(message);
+        try {
+            persist();
+        } catch (RuntimeException e) {
+            queue.removeLast(); // not on disk -> not accepted
+            nextId--;
+            throw e;
+        }
         notifyAll(); // wake the dispatcher: there is work
         return message;
+    }
+
+    /** Writes the current state to disk. Called with the monitor held. */
+    private void persist() {
+        store.save(name, new TopicStore.Snapshot(nextId, List.copyOf(queue)));
     }
 
     /**
@@ -53,7 +78,9 @@ public class Topic {
         while (queue.isEmpty() || subscribers.isEmpty()) {
             wait();
         }
-        return new Delivery(queue.pollFirst(), List.copyOf(subscribers));
+        Message next = queue.pollFirst();
+        persist(); // the message leaves the queue, so it leaves the file too
+        return new Delivery(next, List.copyOf(subscribers));
     }
 
     /** Registers a new subscriber and returns the inbox the dispatcher will fill. */
