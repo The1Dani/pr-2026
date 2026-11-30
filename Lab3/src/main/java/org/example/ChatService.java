@@ -17,6 +17,11 @@ public class ChatService {
         this.username = username;
     }
 
+    /** Broadcasts HELLO to announce that we joined the channel. */
+    public void announce() throws IOException {
+        channel.broadcast(Packet.hello(sessionId, username).toJson());
+    }
+
     /** Broadcasts a message to all users on the network. */
     public void broadcast(String text) throws IOException {
         channel.broadcast(Packet.broadcast(sessionId, username, text).toJson());

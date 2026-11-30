@@ -36,7 +36,7 @@ public class PresenceListener implements AutoCloseable {
         receiver.start();
         timeoutChecker.scheduleAtFixedRate(
                 () -> registry.checkTimeouts(System.currentTimeMillis()),
-                Config.TIMEOUT_CHECK_INTERVAL_MS, Config.TIMEOUT_CHECK_INTERVAL_MS, TimeUnit.MILLISECONDS);
+                Config.TIMEOUT_CHECK_INTERVAL_SECONDS, Config.TIMEOUT_CHECK_INTERVAL_SECONDS, TimeUnit.SECONDS);
     }
 
     private void receiveLoop() {
@@ -79,6 +79,10 @@ public class PresenceListener implements AutoCloseable {
                     registry.onHeartbeat(p.sessionId(), p.username(), packet.getAddress(),
                             System.currentTimeMillis());
             case Packet.BYE -> registry.onBye(p.sessionId());
+            // A new user announced itself: register it right away, without waiting for a heartbeat.
+            case Packet.HELLO ->
+                    registry.onHello(p.sessionId(), p.username(), packet.getAddress(),
+                            System.currentTimeMillis());
             case Packet.MSG -> {
                 if (p.text() != null) {
                     System.out.println("[" + from + "] " + p.text());

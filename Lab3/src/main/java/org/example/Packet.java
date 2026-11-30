@@ -14,6 +14,7 @@ public record Packet(String type, String sessionId, String username, String to, 
     public static final String BYE = "BYE";
     public static final String MSG = "MSG";
     public static final String DIRECT = "DIRECT";
+    public static final String HELLO = "HELLO";
 
     /** HEARTBEAT: only identifies the sender. */
     public static Packet heartbeat(String sessionId, String username) {
@@ -23,6 +24,11 @@ public record Packet(String type, String sessionId, String username, String to, 
     /** BYE: the sender is leaving now. */
     public static Packet bye(String sessionId, String username) {
         return new Packet(BYE, sessionId, username, null, null);
+    }
+
+    /** HELLO: broadcast once on startup to announce that the sender joined the channel. */
+    public static Packet hello(String sessionId, String username) {
+        return new Packet(HELLO, sessionId, username, null, null);
     }
 
     /** Public chat message for everyone. */

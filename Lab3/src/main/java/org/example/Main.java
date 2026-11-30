@@ -29,13 +29,16 @@ public class Main {
              HeartbeatService heartbeat = new HeartbeatService(channel, sessionId, username)) {
             ChatService chat = new ChatService(channel, registry, sessionId, username);
             listener.start();
-            heartbeat.start();
             // On Ctrl+C the try block never finishes, so send BYE from a shutdown hook as well.
             Runtime.getRuntime().addShutdownHook(new Thread(heartbeat::close, "bye-on-exit"));
             System.out.println("Joined as '" + username + "' on subnet " + subnet
                     + " (broadcast " + channel.broadcastAddress().getHostAddress() + ":" + Config.PORT
-                    + "). Heartbeat every " + Config.HEARTBEAT_INTERVAL_MS + " ms.");
+                    + "). Heartbeat every " + Config.HEARTBEAT_INTERVAL_SECONDS + " s, timeout after "
+                    + Config.MISSED_HEARTBEATS_LIMIT + " missed heartbeats.");
             printHelp();
+            // Announce that we joined; heartbeats then keep us marked as online.
+            chat.announce();
+            heartbeat.start();
 
             while (in.hasNextLine()) {
                 String line = in.nextLine().trim();

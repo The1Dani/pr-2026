@@ -28,7 +28,7 @@ public class HeartbeatService implements AutoCloseable {
     /** Broadcasts HEARTBEAT immediately and then every interval; peers discover us from the first one. */
     public void start() {
         scheduler.scheduleAtFixedRate(this::beat,
-                0, Config.HEARTBEAT_INTERVAL_MS, TimeUnit.MILLISECONDS);
+                0, Config.HEARTBEAT_INTERVAL_SECONDS, TimeUnit.SECONDS);
     }
 
     private void beat() {
