@@ -13,6 +13,10 @@ public sealed class Peers
     /// <summary>Snapshot of currently known peers.</summary>
     public ICollection<Peer> All => _peers.Values;
 
+    /// <summary>The online peer called <paramref name="name"/> (case-insensitive), or null.</summary>
+    public Peer? FindByName(string name) =>
+        _peers.Values.FirstOrDefault(p => UsernameGuard.NameComparer.Equals(p.Name, name));
+
     /// <summary>
     /// Registers or refreshes a peer. Prints "joined" for a new peer only when <paramref name="announce"/> is true,
     /// i.e. it sent a broadcast HELLO (it really just started). Peers first seen through a HELLO reply, a heartbeat

@@ -8,7 +8,8 @@ var broadcast = settings.Broadcast;
 var localIp = LocalAddressFor(broadcast);
 
 var listener = Listener.Initialize(settings.Port, broadcast.Address);
-var self = Peer.New(settings.Name, new IPEndPoint(localIp, listener.Port));
+// Our endpoint as peers see it: frames leave from the direct socket.
+var self = Peer.New(settings.Name, new IPEndPoint(localIp, listener.DirectPort));
 var terminal = Terminal.Instance;
 terminal.DebugEnabled = settings.Debug;
 
@@ -32,16 +33,19 @@ var dispatcher = new PacketDispatcher(self.Id, new UsernameGuard(self, StartupWi
         new HelloHandler(self),
         new HeartbeatHandler(),
         new MessageHandler(),
+        new DirectHandler(),
         new ByeHandler(),
     ]);
 
 var commands = new CommandDispatcher(
 [
     new UsersCommand(self),
+    new MsgCommand(self),
     new QuitCommand(cts),
 ]);
 
-terminal.Info($"you are {self.Name} [{self.Id}] at {self.EndPoint}, broadcasting to {settings.Range} via {broadcast}");
+terminal.Info($"you are {self.Name} [{self.Id}] at {localIp} (shared :{listener.Port}, direct :{listener.DirectPort}), " +
+              $"broadcasting to {settings.Range} via {broadcast}");
 
 // Start receiving before announcing ourselves, so no HELLO reply is missed.
 var listening = listener.RunAsync(dispatcher, cts.Token);

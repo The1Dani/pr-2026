@@ -8,7 +8,8 @@ public enum PacketType
     Heartbeat = 1, // "HEARTBEAT"
     Msg,           // "MSG"
     Bye,           // "BYE"
-    Hello          // "HELLO"
+    Hello,         // "HELLO"
+    Direct         // "DIRECT" – private message, unicast to one peer
 }
 
 /// <summary>
@@ -65,7 +66,7 @@ public sealed record Packet
                     && packet.SessionId != Guid.Empty
                     && !string.IsNullOrWhiteSpace(packet.Username)
                     && packet.Username.Length <= MaxUsernameLength
-                    && (packet.Type != PacketType.Msg
+                    && (packet.Type is not (PacketType.Msg or PacketType.Direct)
                         || (!string.IsNullOrEmpty(packet.Text) && packet.Text.Length <= MaxTextLength));
 
         if (!valid) packet = null;
@@ -73,7 +74,7 @@ public sealed record Packet
     }
 }
 
-/// <summary>Maps PacketType ⇄ wire name. Case-sensitive: only "HEARTBEAT", "MSG", "BYE", "HELLO" are accepted.</summary>
+/// <summary>Maps PacketType ⇄ wire name. Case-sensitive: only "HEARTBEAT", "MSG", "BYE", "HELLO", "DIRECT" are accepted.</summary>
 public sealed class PacketTypeConverter : JsonConverter<PacketType>
 {
     private static readonly Dictionary<PacketType, string> ToWire = new()
@@ -82,6 +83,7 @@ public sealed class PacketTypeConverter : JsonConverter<PacketType>
         [PacketType.Msg] = "MSG",
         [PacketType.Bye] = "BYE",
         [PacketType.Hello] = "HELLO",
+        [PacketType.Direct] = "DIRECT",
     };
 
     private static readonly Dictionary<string, PacketType> FromWire =

@@ -1,5 +1,6 @@
 using System.Net;
 
+/// <summary>MSG = public chat (broadcast). Direct messages use their own type, see <see cref="DirectHandler"/>.</summary>
 public sealed class MessageHandler : IPacketHandler
 {
     public PacketType Type => PacketType.Msg;

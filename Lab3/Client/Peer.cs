@@ -23,15 +23,18 @@ public class Peer
         LastSeen = DateTime.UtcNow;
     }
 
-    public async Task WriteAsync(byte[] data, CancellationToken ct = default)
+    /// <summary>Unicasts <paramref name="data"/> to this peer. Returns false (after printing why) if sending failed.</summary>
+    public async Task<bool> WriteAsync(byte[] data, CancellationToken ct = default)
     {
         try
         {
             await Listener.Instance.SendAsync(data, EndPoint, ct);
+            return true;
         }
         catch (SocketException e)
         {
             Terminal.Instance.Error($"could not reach {Name}: {e.Message}");
+            return false;
         }
     }
 

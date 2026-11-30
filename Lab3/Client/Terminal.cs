@@ -49,6 +49,9 @@ public sealed class Terminal
     public void Error(string text) => Write(ConsoleColor.Red, $"! {text}");
     public void Chat(string name, string text, bool own = false) =>
         Write(own ? ConsoleColor.Green : ConsoleColor.Cyan, name, text);
+    /// <summary>A direct message, e.g. "Ana → Bob: hi" (sent) or "Bob → you: hi" (received).</summary>
+    public void Direct(string from, string to, string text) =>
+        Write(ConsoleColor.Magenta, $"{from} → {to}", text);
 
     private void Write(ConsoleColor color, string head, string? body = null)
     {
