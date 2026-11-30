@@ -21,37 +21,41 @@ public class Main {
 
         Scanner in = new Scanner(System.in);
         String username = askUsername(in);
+        MessageCipher cipher = new MessageCipher(askPassphrase(in));
         String sessionId = UUID.randomUUID().toString();
 
         PeerRegistry registry = new PeerRegistry();
-        try (UdpChannel channel = new UdpChannel(Config.PORT, Config.BROADCAST_ADDRESS);
-             PresenceListener listener = new PresenceListener(channel, sessionId, registry, subnet);
-             HeartbeatService heartbeat = new HeartbeatService(channel, sessionId, username)) {
-            ChatService chat = new ChatService(channel, registry, sessionId, username);
-            listener.start();
-            // On Ctrl+C the try block never finishes, so send BYE from a shutdown hook as well.
-            Runtime.getRuntime().addShutdownHook(new Thread(heartbeat::close, "bye-on-exit"));
-            System.out.println("Joined as '" + username + "' on subnet " + subnet
-                    + " (broadcast " + channel.broadcastAddress().getHostAddress() + ":" + Config.PORT
-                    + "). Heartbeat every " + Config.HEARTBEAT_INTERVAL_SECONDS + " s, timeout after "
-                    + Config.MISSED_HEARTBEATS_LIMIT + " missed heartbeats.");
-            printHelp();
-            // Announce that we joined; heartbeats then keep us marked as online.
-            chat.announce();
-            heartbeat.start();
+        try (UdpChannel channel = new UdpChannel(Config.PORT, Config.BROADCAST_ADDRESS)) {
+            ChatService chat = new ChatService(channel, registry, sessionId, username, cipher);
+            // Closed in reverse order: heartbeat (sends BYE) before listener, both before the channel.
+            try (PresenceListener listener = new PresenceListener(channel, chat, sessionId, registry, subnet, cipher);
+                 HeartbeatService heartbeat = new HeartbeatService(channel, sessionId, username)) {
+                listener.start();
+                // On Ctrl+C the try block never finishes, so send BYE from a shutdown hook as well.
+                Runtime.getRuntime().addShutdownHook(new Thread(heartbeat::close, "bye-on-exit"));
+                System.out.println("Joined as '" + username + "' on subnet " + subnet
+                        + " (broadcast " + channel.broadcastAddress().getHostAddress() + ":" + Config.PORT
+                        + ", private messages on port " + channel.unicastPort() + "). Heartbeat every "
+                        + Config.HEARTBEAT_INTERVAL_SECONDS + " s, timeout after "
+                        + Config.MISSED_HEARTBEATS_LIMIT + " missed heartbeats.");
+                printHelp();
+                // Announce that we joined; heartbeats then keep us marked as online.
+                chat.announce();
+                heartbeat.start();
 
-            while (in.hasNextLine()) {
-                String line = in.nextLine().trim();
-                if (line.isEmpty()) {
-                    continue;
-                }
-                if (line.equals("/quit")) {
-                    break;
-                }
-                try {
-                    handleCommand(line, chat, registry);
-                } catch (Exception e) {
-                    System.err.println("Send failed: " + e.getMessage());
+                while (in.hasNextLine()) {
+                    String line = in.nextLine().trim();
+                    if (line.isEmpty()) {
+                        continue;
+                    }
+                    if (line.equals("/quit")) {
+                        break;
+                    }
+                    try {
+                        handleCommand(line, chat, registry);
+                    } catch (Exception e) {
+                        System.err.println("Send failed: " + e.getMessage());
+                    }
                 }
             }
         }
@@ -78,9 +82,12 @@ public class Main {
             if (!checkLength(message)) {
                 return;
             }
-            int sent = chat.sendTo(parts[1], message);
-            if (sent == 0) {
+            ChatService.SendResult result = chat.sendTo(parts[1], message);
+            if (result.online() == 0) {
                 System.out.println("* User '" + parts[1] + "' is not online. Use /users to see who is.");
+            } else if (result.delivered() == 0) {
+                System.out.println("* Don't know " + parts[1] + "'s private port yet (their HELLO was lost)."
+                        + " Asked again, try in a few seconds.");
             } else {
                 System.out.println("[private to " + parts[1] + "] " + message);
             }
@@ -102,10 +109,26 @@ public class Main {
     private static void printHelp() {
         System.out.println("Commands:");
         System.out.println("  <text>                      broadcast a message to everyone");
-        System.out.println("  /sendto <username> <text>   send a private message to one user");
+        System.out.println("  /sendto <username> <text>   send an encrypted private message to one user");
         System.out.println("  /users                      list online users");
         System.out.println("  /help                       show this help");
         System.out.println("  /quit                       leave");
+    }
+
+    /** Shared secret for private messages; everyone you want to message privately must use the same one. */
+    private static String askPassphrase(Scanner in) {
+        while (true) {
+            System.out.print("Enter passphrase for private messages: ");
+            if (!in.hasNextLine()) {
+                System.exit(0);
+            }
+            String passphrase = in.nextLine();
+            if (passphrase.isEmpty()) {
+                System.out.println("Passphrase cannot be empty.");
+            } else {
+                return passphrase;
+            }
+        }
     }
 
     private static String askUsername(Scanner in) {

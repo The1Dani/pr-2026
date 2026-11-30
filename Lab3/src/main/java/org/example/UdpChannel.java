@@ -7,8 +7,19 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * Owns the two UDP sockets of a client:
+ * <ul>
+ *   <li><b>broadcast socket</b>: bound to the shared port with SO_REUSEADDR. Sends HEARTBEAT and MSG
+ *       and receives every broadcast (including other users' HELLO and BYE).</li>
+ *   <li><b>unicast socket</b>: bound to a free port chosen by the OS, unique to this client. Sends
+ *       HELLO and BYE (so peers learn this port from the datagram's source port), HELLO replies and
+ *       DIRECT messages, and receives HELLO replies and DIRECT messages.</li>
+ * </ul>
+ */
 public class UdpChannel implements AutoCloseable {
-    private final DatagramSocket socket;
+    private final DatagramSocket broadcastSocket;
+    private final DatagramSocket unicastSocket;
     private final InetAddress broadcastAddress;
     private final int port;
 
@@ -17,19 +28,39 @@ public class UdpChannel implements AutoCloseable {
         this.broadcastAddress = InetAddress.getByName(broadcastAddress);
         // Create unbound so SO_REUSEADDR can be set before bind;
         // this lets several clients share the port on the same machine.
-        this.socket = new DatagramSocket(null);
-        socket.setReuseAddress(true);
-        socket.setBroadcast(true);
-        socket.bind(new InetSocketAddress(port));
+        this.broadcastSocket = new DatagramSocket(null);
+        broadcastSocket.setReuseAddress(true);
+        broadcastSocket.setBroadcast(true);
+        broadcastSocket.bind(new InetSocketAddress(port));
+        try {
+            // Port 0: the OS picks a free port, so every client gets its own.
+            this.unicastSocket = new DatagramSocket(0);
+            unicastSocket.setBroadcast(true); // it broadcasts HELLO and BYE
+        } catch (IOException e) {
+            broadcastSocket.close();
+            throw e;
+        }
     }
 
+    /** Broadcasts from the shared-port socket (HEARTBEAT, MSG). */
     public void broadcast(String text) throws IOException {
-        byte[] data = text.getBytes(StandardCharsets.UTF_8);
-        socket.send(new DatagramPacket(data, data.length, broadcastAddress, port));
+        send(broadcastSocket, text, broadcastAddress, port);
     }
 
-    /** Sends a datagram directly to one host (unicast) on the shared port. */
-    public void sendTo(String text, InetAddress address) throws IOException {
+    /**
+     * Broadcasts from the unicast socket (HELLO, BYE). Receivers read the datagram's source port
+     * and store it as our unicast port.
+     */
+    public void announce(String text) throws IOException {
+        send(unicastSocket, text, broadcastAddress, port);
+    }
+
+    /** Sends a datagram directly to one peer's unicast port. */
+    public void sendTo(String text, InetAddress address, int peerPort) throws IOException {
+        send(unicastSocket, text, address, peerPort);
+    }
+
+    private static void send(DatagramSocket socket, String text, InetAddress address, int port) throws IOException {
         byte[] data = text.getBytes(StandardCharsets.UTF_8);
         socket.send(new DatagramPacket(data, data.length, address, port));
     }
@@ -38,12 +69,21 @@ public class UdpChannel implements AutoCloseable {
         return broadcastAddress;
     }
 
-    public DatagramSocket socket() {
-        return socket;
+    public int unicastPort() {
+        return unicastSocket.getLocalPort();
+    }
+
+    public DatagramSocket broadcastSocket() {
+        return broadcastSocket;
+    }
+
+    public DatagramSocket unicastSocket() {
+        return unicastSocket;
     }
 
     @Override
     public void close() {
-        socket.close();
+        broadcastSocket.close();
+        unicastSocket.close();
     }
 }

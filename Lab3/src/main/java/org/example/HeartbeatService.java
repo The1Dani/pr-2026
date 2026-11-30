@@ -6,7 +6,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Broadcasts HEARTBEAT while running and BYE once when closed. */
+/** Broadcasts HEARTBEAT (broadcast socket) while running and BYE (unicast socket) once when closed. */
 public class HeartbeatService implements AutoCloseable {
     private final UdpChannel channel;
     private final String sessionId;
@@ -51,7 +51,8 @@ public class HeartbeatService implements AutoCloseable {
         }
         scheduler.shutdownNow();
         try {
-            channel.broadcast(Packet.bye(sessionId, username).toJson());
+            // From the unicast socket, like HELLO, so peers can match it to the port they stored.
+            channel.announce(Packet.bye(sessionId, username).toJson());
         } catch (IOException e) {
             System.err.println("Failed to send BYE: " + e.getMessage());
         }
