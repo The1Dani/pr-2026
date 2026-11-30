@@ -13,4 +13,8 @@ public sealed class Options
 
     [Option('d', "debug", HelpText = "Print every JSON frame sent and received.")]
     public bool Debug { get; set; }
+
+    [Option('k', "passphrase", HelpText = "Encrypt private /msg messages (AES-256, key = SHA-256 of this). " +
+                                          "Without it, private messages are sent and shown as plain text.")]
+    public string? Passphrase { get; set; }
 }

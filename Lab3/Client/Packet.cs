@@ -22,6 +22,13 @@ public sealed record Packet
     public const int MaxTextLength = 500;
     public const int MaxUsernameLength = 32;
 
+    /// <summary>
+    /// Limit for the "text" field on the wire. A DIRECT may carry an encrypted (longer, base64) text;
+    /// its decrypted form is checked against <see cref="MaxTextLength"/> by the receiver.
+    /// </summary>
+    private static int MaxWireTextLength(PacketType type) =>
+        type == PacketType.Direct ? MessageCipher.MaxEncodedLength : MaxTextLength;
+
     [JsonProperty("type", Required = Required.Always)]
     public PacketType Type { get; private init; }
 
@@ -67,7 +74,7 @@ public sealed record Packet
                     && !string.IsNullOrWhiteSpace(packet.Username)
                     && packet.Username.Length <= MaxUsernameLength
                     && (packet.Type is not (PacketType.Msg or PacketType.Direct)
-                        || (!string.IsNullOrEmpty(packet.Text) && packet.Text.Length <= MaxTextLength));
+                        || (!string.IsNullOrEmpty(packet.Text) && packet.Text.Length <= MaxWireTextLength(packet.Type)));
 
         if (!valid) packet = null;
         return valid;

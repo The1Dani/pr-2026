@@ -41,6 +41,9 @@ public static class ArgumentParser
         if (options.Port is < 1 or > 65535)
             errors.Add($"invalid --port: {options.Port} (expected 1–65535)");
 
+        if (options.Passphrase is { Length: 0 })
+            errors.Add("--passphrase must not be empty");
+
         if (errors.Count > 0)
         {
             foreach (var error in errors)
@@ -48,7 +51,9 @@ public static class ArgumentParser
             return false;
         }
 
-        settings = new Settings(name, range, options.Port, options.Debug);
+        // Only the derived key is kept, never the passphrase itself.
+        var key = options.Passphrase is null ? null : MessageCipher.DeriveKey(options.Passphrase);
+        settings = new Settings(name, range, options.Port, options.Debug, key);
         exitCode = 0;
         return true;
     }

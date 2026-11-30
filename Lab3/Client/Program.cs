@@ -20,6 +20,9 @@ Console.CancelKeyPress += (_, e) =>
     cts.Cancel();
 };
 
+// null = no passphrase: private messages are sent and shown as plain text.
+var cipher = settings.Key is null ? null : new MessageCipher(settings.Key);
+
 var nameTaken = false;
 var dispatcher = new PacketDispatcher(self.Id, new UsernameGuard(self, StartupWindow),
     onNameTaken: from =>
@@ -33,19 +36,22 @@ var dispatcher = new PacketDispatcher(self.Id, new UsernameGuard(self, StartupWi
         new HelloHandler(self),
         new HeartbeatHandler(),
         new MessageHandler(),
-        new DirectHandler(),
+        new DirectHandler(self, cipher),
         new ByeHandler(),
     ]);
 
 var commands = new CommandDispatcher(
 [
     new UsersCommand(self),
-    new MsgCommand(self),
+    new MsgCommand(self, cipher),
     new QuitCommand(cts),
 ]);
 
 terminal.Info($"you are {self.Name} [{self.Id}] at {localIp} (shared :{listener.Port}, direct :{listener.DirectPort}), " +
               $"broadcasting to {settings.Range} via {broadcast}");
+terminal.Info(cipher is null
+    ? "private messages: NOT encrypted (no --passphrase)"
+    : "private messages: encrypted (AES-256-GCM)");
 
 // Start receiving before announcing ourselves, so no HELLO reply is missed.
 var listening = listener.RunAsync(dispatcher, cts.Token);

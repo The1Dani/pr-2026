@@ -1,7 +1,8 @@
 /// <summary>
 /// /msg &lt;username&gt; &lt;text&gt; – direct message: a DIRECT frame, unicast to that peer only.
+/// The text is encrypted when we have a passphrase (<paramref name="cipher"/> not null).
 /// </summary>
-public sealed class MsgCommand(Peer self) : ICommand
+public sealed class MsgCommand(Peer self, MessageCipher? cipher) : ICommand
 {
     public string Name => "msg";
 
@@ -29,8 +30,10 @@ public sealed class MsgCommand(Peer self) : ICommand
             return;
         }
 
-        // The whole input line is already ≤ Packet.MaxTextLength, so the text part always fits.
-        var frame = new Packet(PacketType.Direct, self.Id, self.Name, text).Serialize();
+        // The whole input line is already ≤ Packet.MaxTextLength, so the text part always fits
+        // (encrypted, it stays within MessageCipher.MaxEncodedLength).
+        var wireText = cipher?.Encrypt(text, self.Id, peer.Id) ?? text;
+        var frame = new Packet(PacketType.Direct, self.Id, self.Name, wireText).Serialize();
         if (await peer.WriteAsync(frame, ct))
             terminal.Direct(self.Name, peer.Name, text);
     }
