@@ -5,5 +5,6 @@ public interface IPacketHandler
 {
     PacketType Type { get; }
 
-    Task HandleAsync(Packet packet, IPEndPoint from, CancellationToken ct);
+    /// <param name="broadcast">true if the frame was sent to a broadcast address, false for unicast.</param>
+    Task HandleAsync(Packet packet, IPEndPoint from, bool broadcast, CancellationToken ct);
 }

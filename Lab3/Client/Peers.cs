@@ -13,8 +13,12 @@ public sealed class Peers
     /// <summary>Snapshot of currently known peers.</summary>
     public ICollection<Peer> All => _peers.Values;
 
-    /// <summary>Registers or refreshes a peer. Prints a line when a new one joins.</summary>
-    public void Touch(Guid id, string name, IPEndPoint endPoint)
+    /// <summary>
+    /// Registers or refreshes a peer. Prints "joined" for a new peer only when <paramref name="announce"/> is true,
+    /// i.e. it sent a broadcast HELLO (it really just started). Peers first seen through a HELLO reply, a heartbeat
+    /// or a message were already online before us, so they are added silently.
+    /// </summary>
+    public void Touch(Guid id, string name, IPEndPoint endPoint, bool announce = false)
     {
         while (true)
         {
@@ -27,11 +31,16 @@ public sealed class Peers
             var peer = new Peer(name, id, endPoint);
             if (_peers.TryAdd(id, peer))
             {
-                Terminal.Instance.Info($"{peer} joined");
+                if (announce)
+                    Terminal.Instance.Info($"{peer} joined");
                 return;
             }
         }
     }
+
+    /// <summary>true if a peer other than <paramref name="exceptId"/> already uses <paramref name="name"/>.</summary>
+    public bool IsNameTaken(string name, Guid exceptId) =>
+        _peers.Values.Any(p => p.Id != exceptId && UsernameGuard.NameComparer.Equals(p.Name, name));
 
     public void Remove(Guid id, string reason)
     {

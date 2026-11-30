@@ -7,17 +7,10 @@ if (!ArgumentParser.TryParse(args, out var settings, out var exitCode))
 var broadcast = settings.Broadcast;
 var localIp = LocalAddressFor(broadcast);
 
-var listener = Listener.Initialize(settings.Port);
+var listener = Listener.Initialize(settings.Port, broadcast.Address);
 var self = Peer.New(settings.Name, new IPEndPoint(localIp, listener.Port));
 var terminal = Terminal.Instance;
 terminal.DebugEnabled = settings.Debug;
-
-var dispatcher = new PacketDispatcher(self.Id,
-[
-    new HeartbeatHandler(),
-    new MessageHandler(),
-    new ByeHandler(),
-]);
 
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
@@ -26,16 +19,55 @@ Console.CancelKeyPress += (_, e) =>
     cts.Cancel();
 };
 
+var nameTaken = false;
+var dispatcher = new PacketDispatcher(self.Id, new UsernameGuard(self, StartupWindow),
+    onNameTaken: from =>
+    {
+        if (nameTaken) return; // several of its frames may arrive before we stop
+        nameTaken = true;
+        terminal.Error($"the name {self.Name} is already used by {from.Address}, restart with another --name");
+        cts.Cancel();
+    },
+    [
+        new HelloHandler(self),
+        new HeartbeatHandler(),
+        new MessageHandler(),
+        new ByeHandler(),
+    ]);
+
+var commands = new CommandDispatcher(
+[
+    new UsersCommand(self),
+    new QuitCommand(cts),
+]);
+
 terminal.Info($"you are {self.Name} [{self.Id}] at {self.EndPoint}, broadcasting to {settings.Range} via {broadcast}");
 
+// Start receiving before announcing ourselves, so no HELLO reply is missed.
+var listening = listener.RunAsync(dispatcher, cts.Token);
+try
+{
+    await listener.SendAsync(new Packet(PacketType.Hello, self.Id, self.Name).Serialize(), broadcast, cts.Token);
+}
+catch (SocketException e)
+{
+    terminal.Error($"HELLO failed: {e.Message}");
+}
+
 var background = Task.WhenAll(
-    listener.RunAsync(dispatcher, cts.Token),
+    listening,
     Heartbeat.RunAsync(self, broadcast, HeartbeatInterval, MaxMissedHeartbeats, cts.Token));
 
 try
 {
     await foreach (var text in terminal.ReadLinesAsync(cts.Token))
     {
+        if (CommandDispatcher.IsCommand(text))
+        {
+            await commands.ExecuteAsync(text, cts.Token);
+            continue;
+        }
+
         var frame = new Packet(PacketType.Msg, self.Id, self.Name, text).Serialize();
         try
         {
@@ -50,7 +82,7 @@ try
 }
 catch (OperationCanceledException)
 {
-    // Ctrl+C
+    // Ctrl+C, /quit, or our name is taken
 }
 
 await cts.CancelAsync(); // also stops background loops when stdin hit EOF
@@ -65,12 +97,18 @@ catch (OperationCanceledException)
 }
 
 terminal.Info("bye");
-return 0;
+return nameTaken ? 1 : 0;
 
 static partial class Program
 {
-    private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(5);
     private const int MaxMissedHeartbeats = 3;
+
+    /// <summary>
+    /// How long after startup a same-name peer means "we are the duplicate". Two heartbeats, so we hear
+    /// the original owner even if one of its heartbeats is lost.
+    /// </summary>
+    private static readonly TimeSpan StartupWindow = HeartbeatInterval * 2;
 
     /// <summary>
     /// Asks the OS which local address it would use to reach <paramref name="target"/>.

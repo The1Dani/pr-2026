@@ -7,7 +7,8 @@ public enum PacketType
 {
     Heartbeat = 1, // "HEARTBEAT"
     Msg,           // "MSG"
-    Bye            // "BYE"
+    Bye,           // "BYE"
+    Hello          // "HELLO"
 }
 
 /// <summary>
@@ -72,7 +73,7 @@ public sealed record Packet
     }
 }
 
-/// <summary>Maps PacketType ⇄ wire name. Case-sensitive: only "HEARTBEAT", "MSG", "BYE" are accepted.</summary>
+/// <summary>Maps PacketType ⇄ wire name. Case-sensitive: only "HEARTBEAT", "MSG", "BYE", "HELLO" are accepted.</summary>
 public sealed class PacketTypeConverter : JsonConverter<PacketType>
 {
     private static readonly Dictionary<PacketType, string> ToWire = new()
@@ -80,6 +81,7 @@ public sealed class PacketTypeConverter : JsonConverter<PacketType>
         [PacketType.Heartbeat] = "HEARTBEAT",
         [PacketType.Msg] = "MSG",
         [PacketType.Bye] = "BYE",
+        [PacketType.Hello] = "HELLO",
     };
 
     private static readonly Dictionary<string, PacketType> FromWire =
