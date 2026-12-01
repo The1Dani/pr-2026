@@ -1,0 +1,8 @@
+bin/
+obj/
+data/
+broker.log
+clients/.venv/
+__pycache__/
+clients/*/broker_pb2*.py
+clients/*/broker_pb2*.pyi
